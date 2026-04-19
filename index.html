@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>El Sazón de la Güera</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
+        
+        .watermark-bg {
+            background-image: repeating-linear-gradient(
+                45deg,
+                transparent, transparent 40px,
+                rgba(249, 115, 22, 0.05) 40px,
+                rgba(249, 115, 22, 0.05) 80px
+            );
+        }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .ticket-edge {
+            background-image: radial-gradient(circle at 10px 0, transparent 10px, white 11px);
+            background-size: 20px 20px;
+            background-repeat: repeat-x;
+            height: 20px;
+            width: 100%;
+            position: absolute;
+            top: -20px;
+            left: 0;
+            transform: rotate(180deg);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans h-screen flex flex-col overflow-hidden">
+
+    <!-- CORTINA DE CARGA A LA NUBE -->
+    <div id="cloud-loader" class="fixed inset-0 bg-orange-600 z-[200] flex flex-col justify-center items-center text-white hidden">
+        <i class="fa-solid fa-cloud-arrow-up text-6xl mb-4 animate-bounce"></i>
+        <p class="font-black tracking-widest uppercase text-xl">Sincronizando</p>
+        <p class="text-xs font-bold mt-2 opacity-75">Conectando con la base de datos...</p>
+    </div>
+
+    <!-- PANTALLA DE ACCESO -->
+    <div id="auth-screen" class="fixed inset-0 bg-orange-600 z-[100] flex flex-col justify-center items-center p-4">
+        <div class="bg-white p-8 rounded-3xl shadow-2xl text-center max-w-sm w-full fade-in">
+            <div class="mb-6 flex flex-col items-center">
+                <div class="w-24 h-24 bg-orange-50 rounded-full flex items-center justify-center border-4 border-orange-500 mb-4 shadow-inner">
+                    <i class="fa-solid fa-utensils text-4xl text-orange-600"></i>
+                </div>
+                <h2 class="text-3xl font-black text-gray-800 uppercase tracking-tight">El Sazón</h2>
+                <p class="text-orange-600 font-bold text-xl leading-none tracking-wide">De la Güera</p>
+                <div class="w-16 h-1.5 bg-orange-500 mt-3 rounded-full"></div>
+            </div>
+            <div class="space-y-4">
+                <div class="text-left">
+                    <label class="text-xs font-bold text-gray-400 uppercase ml-1">Llave de acceso</label>
+                    <div class="relative mt-1">
+                        <input type="password" id="pin-input" placeholder="••••••" class="w-full border-2 border-gray-200 rounded-xl p-4 text-center text-3xl tracking-[0.3em] focus:outline-none focus:border-orange-500 transition-all bg-gray-50 text-orange-600 font-black" maxlength="6">
+                        <div class="absolute inset-y-0 left-4 flex items-center pointer-events-none">
+                            <i class="fa-solid fa-key text-gray-300 text-lg"></i>
+                        </div>
+                    </div>
+                </div>
+                <p id="pin-error" class="text-red-500 text-sm hidden font-bold bg-red-50 p-2 rounded-lg">
+                    <i class="fa-solid fa-circle-exclamation mr-1"></i> Llave incorrecta
+                </p>
+                <button onclick="checkPin()" class="w-full bg-orange-600 text-white font-black py-4 rounded-xl hover:bg-orange-700 transition-all shadow-[0_8px_20px_-6px_rgba(234,88,12,0.6)] active:scale-95 text-lg uppercase tracking-wider">
+                    Ingresar al Sistema
+                </button>
+            </div>
+            <p class="mt-8 text-[10px] text-gray-400 uppercase tracking-widest font-bold">Control Exclusivo • Nube Activa</p>
+        </div>
+    </div>
+
+    <!-- CUERPO DE LA APLICACIÓN -->
+    <div id="app-content" class="hidden h-full flex flex-col">
+        <!-- Header -->
+        <header class="bg-orange-600 text-white p-4 shadow-md flex justify-between items-center z-10">
+            <div>
+                <h1 class="text-lg font-black uppercase tracking-tighter leading-none"><i class="fa-solid fa-utensils mr-1"></i> EL SAZÓN DE LA GÜERA</h1>
+                <div class="flex items-center gap-1.5 mt-1.5">
+                    <div id="cloud-status" class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse border border-white" title="Conectando..."></div>
+                    <p class="text-[9px] text-orange-100 font-bold uppercase tracking-widest leading-none">Punto de Venta</p>
+                </div>
+            </div>
+            <div class="flex gap-1">
+                <button onclick="switchTab('tables')" class="p-2.5 bg-orange-700 rounded-lg transition shadow-inner" id="tab-btn-tables">
+                    <i class="fa-solid fa-chair text-lg"></i>
+                </button>
+                <button onclick="switchTab('menu')" class="p-2.5 bg-orange-700 rounded-lg transition" id="tab-btn-menu">
+                    <i class="fa-solid fa-book-open text-lg"></i>
+                </button>
+                <button onclick="switchTab('history')" class="p-2.5 bg-orange-700 rounded-lg transition" id="tab-btn-history">
+                    <i class="fa-solid fa-cash-register text-lg"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto relative p-4 watermark-bg">
+            
+            <!-- VISTA: MESAS -->
+            <section id="view-tables" class="h-full fade-in">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-black text-gray-800 uppercase tracking-tight">Mesas Activas</h2>
+                    <button onclick="openModal('modal-add-table')" class="bg-green-600 text-white px-5 py-2.5 rounded-xl shadow-md hover:bg-green-700 transition font-black uppercase text-xs flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Nueva
+                    </button>
+                </div>
+                <div id="tables-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+                <div id="empty-tables-msg" class="hidden flex flex-col items-center justify-center h-64 text-gray-400">
+                    <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4"><i class="fa-solid fa-utensils text-4xl text-gray-300"></i></div>
+                    <p class="font-black uppercase text-sm tracking-wide">No hay mesas activas</p>
+                    <p class="text-xs mt-1">Abre una mesa para comenzar</p>
+                </div>
+            </section>
+
+            <!-- VISTA: DETALLE DE MESA -->
+            <section id="view-table-detail" class="hidden h-full flex flex-col fade-in">
+                <div class="flex justify-between items-center mb-4 bg-white p-4 rounded-2xl shadow-sm border-l-8 border-orange-500">
+                    <div class="flex items-center">
+                        <button onclick="closeTableDetail()" class="text-orange-500 hover:text-orange-700 mr-4 active:scale-90 transition">
+                            <i class="fa-solid fa-circle-chevron-left text-3xl"></i>
+                        </button>
+                        <div>
+                            <span class="text-xl font-black text-gray-800 uppercase block leading-none tracking-tight" id="detail-customer-name">Cliente</span>
+                            <span class="text-[10px] text-gray-400 font-bold uppercase mt-1 block" id="detail-open-time">--:--</span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase mb-1">Total a cobrar</p>
+                        <p class="text-2xl font-black text-green-600 leading-none" id="detail-total-amount">$0.00</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-3 rounded-2xl shadow-sm mb-4 flex gap-2 border border-gray-100 items-center">
+                    <select id="select-product" class="flex-1 border-0 bg-gray-100 rounded-xl p-3 font-black text-sm uppercase text-gray-700 focus:ring-2 focus:ring-orange-500 truncate"></select>
+                    <button onclick="addOrderToCurrentTable()" class="bg-orange-600 text-white w-12 h-12 rounded-xl shadow flex items-center justify-center active:scale-90 transition">
+                        <i class="fa-solid fa-plus text-xl"></i>
+                    </button>
+                </div>
+
+                <div class="flex-1 bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col border border-gray-100">
+                    <div class="bg-gray-50 p-3 flex justify-between border-b items-center">
+                        <h3 class="font-black text-[10px] uppercase text-gray-500 tracking-widest">Lista de Consumo</h3>
+                        <span class="bg-orange-100 text-orange-600 text-[9px] font-black px-2 py-1 rounded uppercase" id="detail-item-count">0 items</span>
+                    </div>
+                    <div class="flex-1 overflow-y-auto p-2" id="orders-container"></div>
+                </div>
+
+                <div class="mt-4">
+                    <button onclick="openCloseTableModal()" class="w-full bg-red-600 text-white py-4 rounded-2xl shadow-lg hover:bg-red-700 font-black text-lg uppercase tracking-wider transition-all active:scale-95 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-file-invoice-dollar"></i> Cerrar Cuenta
+                    </button>
+                </div>
+            </section>
+
+            <!-- VISTA: MENÚ -->
+            <section id="view-menu" class="hidden h-full fade-in">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-black text-gray-800 uppercase tracking-tight">Menú Nube</h2>
+                    <span class="bg-green-100 text-green-700 text-[10px] font-black px-3 py-1.5 rounded-xl flex items-center gap-1 uppercase tracking-wider">
+                        <i class="fa-solid fa-cloud-check"></i> Sincronizado
+                    </span>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm mb-6 border-t-4 border-orange-500">
+                    <h3 class="font-black text-xs uppercase text-gray-400 mb-3 tracking-widest">Agregar Producto</h3>
+                    <form id="form-add-product" onsubmit="handleProductSubmit(event)" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-3">
+                            <input type="text" id="prod-id" placeholder="ID (Ej: C1)" required class="w-full border-2 border-gray-100 p-3 rounded-xl focus:border-orange-500 font-black uppercase text-sm bg-gray-50">
+                            <input type="number" id="prod-price" placeholder="PRECIO $" step="0.01" required class="w-full border-2 border-gray-100 p-3 rounded-xl focus:border-orange-500 font-black text-sm bg-gray-50">
+                        </div>
+                        <input type="text" id="prod-desc" placeholder="NOMBRE DEL PRODUCTO" required class="w-full border-2 border-gray-100 p-3 rounded-xl focus:border-orange-500 font-black uppercase text-sm bg-gray-50">
+                        <button type="submit" class="w-full bg-green-600 text-white py-3 rounded-xl font-black uppercase text-sm tracking-wider active:scale-95 shadow-md flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> Añadir y Guardar
+                        </button>
+                    </form>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100">
+                    <table class="min-w-full divide-y divide-gray-100">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-[10px] font-black text-gray-400 uppercase">Clave</th>
+                                <th class="px-4 py-3 text-left text-[10px] font-black text-gray-400 uppercase">Producto</th>
+                                <th class="px-4 py-3 text-right text-[10px] font-black text-gray-400 uppercase">Precio</th>
+                                <th class="px-4 py-3 text-center text-[10px] font-black text-gray-400 uppercase"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="products-table-body" class="bg-white divide-y divide-gray-50"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- VISTA: HISTORIAL -->
+            <section id="view-history" class="hidden h-full flex flex-col fade-in">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-black text-gray-800 uppercase tracking-tight">Historial</h2>
+                    <button onclick="promptClearHistory()" class="text-red-500 font-black text-[10px] bg-red-50 px-3 py-1.5 rounded-lg uppercase tracking-wider flex items-center gap-1 active:scale-95">
+                        <i class="fa-solid fa-trash-can"></i> Borrar Nube
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm mb-4 p-5 border-t-8 border-orange-500">
+                    <h3 class="font-black text-gray-800 text-sm uppercase mb-4 tracking-tighter flex items-center border-b border-gray-100 pb-3">
+                        <i class="fa-solid fa-cash-register text-orange-500 mr-2"></i> Corte de Caja
+                    </h3>
+                    
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm mb-6">
+                            <tbody id="history-summary-body" class="text-gray-700 font-bold uppercase text-xs"></tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="bg-orange-50 p-4 rounded-xl flex justify-between items-center border border-orange-100">
+                        <span class="text-[10px] text-orange-800 font-black uppercase tracking-widest bg-orange-200 px-2 py-1 rounded" id="history-total-items">0 Arts</span>
+                        <div class="text-right">
+                            <span class="text-[10px] text-orange-600 font-black uppercase block mb-1">Total Recaudado (Caja Real)</span>
+                            <span class="text-3xl font-black text-green-600 leading-none" id="history-grand-total">$0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 class="font-black text-xs uppercase text-gray-400 mb-2 mt-2 tracking-widest">Tickets en la nube (Toca para ver)</h3>
+                <div class="flex-1 overflow-y-auto space-y-3 pb-4" id="closed-notes-container"></div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- MODALES -->
+
+    <!-- Modal Nueva Mesa -->
+    <div id="modal-add-table" class="fixed inset-0 bg-gray-900/70 hidden flex justify-center items-center z-[110] backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-3xl p-6 w-11/12 max-w-sm shadow-2xl transform transition-transform">
+            <h3 class="text-xl font-black uppercase mb-4 text-gray-800">Identificar Mesa</h3>
+            <input type="text" id="input-customer-name" placeholder="Ej: Mesa 1, Juan, Barra..." class="w-full border-2 border-gray-100 p-4 rounded-xl mb-6 focus:outline-none focus:border-orange-500 font-black uppercase tracking-tight bg-gray-50 text-gray-800">
+            <div class="flex gap-3">
+                <button onclick="closeModal('modal-add-table')" class="flex-1 py-3 text-gray-400 bg-gray-100 rounded-xl font-black uppercase text-xs active:scale-95">Cancelar</button>
+                <button onclick="createNewTable()" class="flex-1 bg-green-600 text-white rounded-xl py-3 font-black uppercase text-xs shadow-md active:scale-95">Abrir Mesa</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Cerrar Cuenta -->
+    <div id="modal-close-table" class="fixed inset-0 bg-gray-900/70 hidden flex justify-center items-center z-[110] backdrop-blur-sm">
+        <div class="bg-white rounded-3xl p-6 w-11/12 max-w-sm shadow-2xl text-center">
+            <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center text-3xl mx-auto mb-4">
+                <i class="fa-solid fa-file-invoice-dollar"></i>
+            </div>
+            <h3 class="text-xl font-black uppercase mb-1 text-gray-800">Finalizar Cuenta</h3>
+            <p class="text-gray-400 font-bold text-[10px] uppercase mb-6 tracking-widest">¿Cómo paga el cliente?</p>
+            
+            <div class="space-y-3">
+                <button onclick="processCloseTable('PAGADO')" class="w-full bg-green-600 text-white py-4 rounded-2xl font-black uppercase tracking-wider shadow-md active:scale-95 flex justify-center items-center gap-2">
+                    <i class="fa-solid fa-check-circle"></i> Pagado Completo
+                </button>
+                <button onclick="openPartialPaymentModal()" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-black uppercase tracking-wider shadow-md active:scale-95 flex justify-center items-center gap-2">
+                    <i class="fa-solid fa-clock"></i> Deja a Cuenta
+                </button>
+                <button onclick="processCloseTable('SIN PAGAR')" class="w-full bg-red-600 text-white py-4 rounded-2xl font-black uppercase tracking-wider shadow-md active:scale-95 flex justify-center items-center gap-2">
+                    <i class="fa-solid fa-times-circle"></i> Fíado / Sin Pagar
+                </button>
+            </div>
+            <button onclick="closeModal('modal-close-table')" class="mt-6 text-gray-400 font-black uppercase text-[10px] py-2 px-6 bg-gray-100 rounded-full">Cancelar</button>
+        </div>
+    </div>
+
+    <!-- Modal Abono "A Cuenta" -->
+    <div id="modal-partial-payment" class="fixed inset-0 bg-gray-900/70 hidden flex justify-center items-center z-[115] backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-3xl p-6 w-11/12 max-w-sm shadow-2xl text-center">
+            <h3 class="text-xl font-black uppercase mb-2 text-gray-800">Monto Recibido</h3>
+            <p class="text-gray-400 font-bold text-xs mb-4">Total a cobrar: <span id="partial-total-display" class="text-gray-800 font-black"></span></p>
+            <input type="number" id="input-partial-amount" placeholder="$ 0.00" class="w-full border-2 border-gray-100 p-4 rounded-xl mb-6 focus:outline-none focus:border-blue-500 font-black text-center text-2xl tracking-tight bg-gray-50 text-blue-600">
+            <div class="flex gap-3">
+                <button onclick="closeModal('modal-partial-payment'); openModal('modal-close-table');" class="flex-1 py-3 text-gray-400 bg-gray-100 rounded-xl font-black uppercase text-xs active:scale-95">Atrás</button>
+                <button onclick="confirmPartialPayment()" class="flex-1 bg-blue-600 text-white rounded-xl py-3 font-black uppercase text-xs shadow-md active:scale-95">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Ver Ticket -->
+    <div id="modal-ticket" class="fixed inset-0 bg-gray-900/80 hidden flex justify-center items-center z-[
